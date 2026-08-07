@@ -1,0 +1,19 @@
+{
+  "name": "rigCompositor",
+  "url": "https://github.com/rigkid/rigCompositor.git",
+  "ref": "main",
+  "version": "0.1.0",
+  "author": "Rigkid",
+  "license": "MIT Rigkid Contributors",
+  "description": "FBO layer compositor — bake/blit with SVG blend modes and path masks (ofxCompositorKit port)",
+  "dependencies": [
+    {
+      "name": "rigPlotComponent",
+      "url": "https://github.com/rigkid/rigPlotComponent.git",
+      "ref": "main"
+    }
+  ],
+  "include_paths": [
+    "src"
+  ]
+}
