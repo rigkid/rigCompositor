@@ -8,8 +8,8 @@
 namespace rigkit {
 
 rigCompositor::rigCompositor() : IPack("rigCompositor") {
-	setDescription("FBO layer compositor — SVG blend modes + path masks");
-	addDependency("rigPlotComponent");
+	
+
 }
 
 bool rigCompositor::init() {
