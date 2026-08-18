@@ -6,6 +6,7 @@
 #include <functional>
 #include <glm/glm.hpp>
 #include <unordered_map>
+#include <vector>
 
 namespace rigkit {
 namespace compositor {
@@ -13,7 +14,10 @@ namespace compositor {
 /**
  * @brief FBO bake + SVG blend blit for layer composite passes.
  * @details Uses sampler2D (GLES2 / Pi). Callers supply draw callbacks for color
- * bake and optional mask bake — keeps this pack free of PlotDoc / path present coupling.
+ * bake and optional mask bake — this pack does not walk a plot layer tree.
+ *
+ * Nested passes: call composite() from a parent drawColor callback. Each pass
+ * pushes its FBO bind (and viewport) so the parent framebuffer is restored.
  *
  * Backdrop capture uses glCopyTexSubImage2D (no glBlitFramebuffer) so Pi GLES2
  * stays on the happy path.
@@ -88,6 +92,11 @@ class Compositor {
 	void beginFbo(const PassFbo& fbo);
 	void endFbo();
 
+	struct FboBind {
+		int fbo = 0;
+		int viewport[4] = {0, 0, 0, 0};
+	};
+
 	glm::vec2 m_canvasSize{0.f, 0.f};
 	float m_bakeScale{1.f};
 	std::unordered_map<entt::entity, PassCache> m_cache;
@@ -98,7 +107,8 @@ class Compositor {
 	unsigned int m_resolveProgram = 0;
 	unsigned int m_quadVao = 0;
 	unsigned int m_quadVbo = 0;
-	int m_prevFbo = 0;
+	std::vector<FboBind> m_fboStack;
+	int m_passDepth = 0;
 	bool m_shaderReady = false;
 	bool m_resolveReady = false;
 };

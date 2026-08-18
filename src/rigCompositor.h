@@ -6,8 +6,9 @@ namespace rigkit {
 
 /**
  * @brief FBO layer compositor for plot masks and blend modes.
- * @details CODE pack: bake/blit + LayerMaskOps. POD lives on rigPlotComponent
- * (`CCompositePass`). No ImGui. Artboard present wiring is separate.
+ * @details CODE pack: bake/blit + LayerMaskOps. Apps own a `Compositor`
+ * instance (GL lifetime). POD lives on rigPlotComponent (`CCompositePass`).
+ * No ImGui. Artboard / layer-tree present wiring stays with the caller.
  */
 class rigCompositor : public IPack {
   public:

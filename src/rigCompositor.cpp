@@ -1,16 +1,12 @@
 #include "rigCompositor.h"
 
-#include "core/RigKitEngine.h"
 #include "core/pack/PackRegistry.h"
 #include <memory>
 #include <spdlog/spdlog.h>
 
 namespace rigkit {
 
-rigCompositor::rigCompositor() : IPack("rigCompositor") {
-	
-
-}
+rigCompositor::rigCompositor() : IPack("rigCompositor") {}
 
 bool rigCompositor::init() {
 	spdlog::info("[rigCompositor] init");
@@ -18,7 +14,7 @@ bool rigCompositor::init() {
 }
 
 void rigCompositor::setup() {
-	spdlog::info("[rigCompositor] setup (Compositor + LayerMaskOps ready)");
+	spdlog::info("[rigCompositor] setup");
 }
 
 } // namespace rigkit

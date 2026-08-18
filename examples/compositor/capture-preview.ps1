@@ -1,7 +1,7 @@
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
 
-$exe = Join-Path $PSScriptRoot "build\bin\compositor\compositor.exe"
+$exe = Join-Path $PSScriptRoot "build\bin\compositor.exe"
 $out = Join-Path $PSScriptRoot "img\preview.png"
 $work = Split-Path $exe
 if (-not (Test-Path $exe)) { throw "Build the hero first under $PSScriptRoot\build" }

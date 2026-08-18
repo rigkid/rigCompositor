@@ -2,10 +2,11 @@
   "name": "compositor",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "rigCompositor hero — pack load smoke",
-  "window": { "width": 800, "height": 600, "title": "rigCompositor — compositor" },
+  "description": "rigCompositor hero — masked stripes, nested Multiply, orbiting circle",
+  "window": { "width": 800, "height": 800, "title": "rigCompositor — compositor (M toggles)" },
   "dependencies": [
     { "name": "rigComponent", "url": "https://github.com/rigkid/rigComponent.git", "ref": "main" },
+    { "name": "rigProject", "url": "https://github.com/rigkid/rigProject.git", "ref": "main" },
     { "name": "rigPlotComponent", "url": "https://github.com/rigkid/rigPlotComponent.git", "ref": "main" },
     { "name": "rigCompositor", "url": "https://github.com/rigkid/rigCompositor.git", "ref": "main" }
   ]

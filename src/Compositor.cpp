@@ -42,7 +42,7 @@ const char* kBlendVert = R"GLSL(
 attribute vec2 aPos;
 attribute vec2 aUV;
 varying vec2 vUV;
-uniform vec4 uRect; // x,y,w,h in NDC-ish clip via ortho set outside
+uniform vec4 uRect;
 uniform mat4 uMVP;
 void main() {
 	vUV = aUV;
@@ -322,6 +322,9 @@ bool Compositor::ensureFbo(PassFbo& fbo, int width, int height) {
 	}
 	destroyFbo(fbo);
 
+	GLint prevFbo = 0;
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
+
 	glGenTextures(1, &fbo.color);
 	glBindTexture(GL_TEXTURE_2D, fbo.color);
 	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
@@ -334,7 +337,7 @@ bool Compositor::ensureFbo(PassFbo& fbo, int width, int height) {
 	glBindFramebuffer(GL_FRAMEBUFFER, fbo.fbo);
 	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbo.color, 0);
 	const bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
 	glBindTexture(GL_TEXTURE_2D, 0);
 	if (!ok) {
 		spdlog::error("[rigCompositor] incomplete FBO {}x{}", width, height);
@@ -376,13 +379,23 @@ void Compositor::captureBackdrop(int width, int height) {
 }
 
 void Compositor::beginFbo(const PassFbo& fbo) {
-	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &m_prevFbo);
+	FboBind prev;
+	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev.fbo);
+	glGetIntegerv(GL_VIEWPORT, prev.viewport);
+	m_fboStack.push_back(prev);
 	glBindFramebuffer(GL_FRAMEBUFFER, fbo.fbo);
 	glViewport(0, 0, fbo.width, fbo.height);
 }
 
 void Compositor::endFbo() {
-	glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(m_prevFbo));
+	if (m_fboStack.empty()) {
+		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		return;
+	}
+	const FboBind prev = m_fboStack.back();
+	m_fboStack.pop_back();
+	glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prev.fbo));
+	glViewport(prev.viewport[0], prev.viewport[1], prev.viewport[2], prev.viewport[3]);
 }
 
 void Compositor::ensureBlendShader() {
@@ -462,9 +475,6 @@ void Compositor::blitPass(const PassCache& cache, const ecs::CCompositePass& pas
 	const int vh = std::max(1, viewport[3]);
 	captureBackdrop(vw, vh);
 
-	const unsigned int maskTex = needMask ? cache.mask.color : m_whiteMask.color;
-	(void)maskTex;
-
 	glDisable(GL_BLEND);
 	glUseProgram(m_program);
 
@@ -487,7 +497,7 @@ void Compositor::blitPass(const PassCache& cache, const ecs::CCompositePass& pas
 	glUniform1i(glGetUniformLocation(m_program, "blendMode"), pass.blendMode);
 	glUniform1i(glGetUniformLocation(m_program, "useMask"), 0);
 
-	// Ortho in canvas units (origin top-left or bottom-left — match host Y later).
+	// Canvas units, origin top-left (Y down) — same as SolidFillDrawer.
 	const float L = 0.f, R = canvas.x, B = canvas.y, T = 0.f;
 	const float ortho[16] = {
 		2.f / (R - L), 0, 0, 0, 0, 2.f / (T - B), 0, 0, 0, 0, -1.f, 0,
@@ -563,24 +573,8 @@ void main() {
 )GLSL";
 #endif
 
-	auto compile = [](GLenum type, const char* src) -> GLuint {
-		GLuint s = glCreateShader(type);
-		glShaderSource(s, 1, &src, nullptr);
-		glCompileShader(s);
-		GLint ok = 0;
-		glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-		if (!ok) {
-			char log[512];
-			glGetShaderInfoLog(s, sizeof(log), nullptr, log);
-			spdlog::error("[rigCompositor] resolve compile: {}", log);
-			glDeleteShader(s);
-			return 0;
-		}
-		return s;
-	};
-
-	GLuint vs = compile(GL_VERTEX_SHADER, vert);
-	GLuint fs = compile(GL_FRAGMENT_SHADER, frag);
+	GLuint vs = compileShader(GL_VERTEX_SHADER, vert);
+	GLuint fs = compileShader(GL_FRAGMENT_SHADER, frag);
 	if (vs && fs) {
 		m_resolveProgram = glCreateProgram();
 		glAttachShader(m_resolveProgram, vs);
@@ -636,6 +630,16 @@ bool Compositor::bake(entt::entity key, ecs::CCompositePass& pass, const DrawFn&
 	if (!drawColor) {
 		return false;
 	}
+	if (m_passDepth >= kMaxPassDepth) {
+		spdlog::error("[rigCompositor] composite nest exceeds {}", kMaxPassDepth);
+		return false;
+	}
+	struct DepthGuard {
+		int& depth;
+		explicit DepthGuard(int& d) : depth(d) { ++depth; }
+		~DepthGuard() { --depth; }
+	};
+	DepthGuard guard(m_passDepth);
 	const glm::vec2 canvas = m_canvasSize;
 	if (canvas.x <= 0.f || canvas.y <= 0.f) {
 		return false;

@@ -36,6 +36,13 @@ target_include_directories(${PACK_NAME} PUBLIC
 if(EXISTS "${CMAKE_CURRENT_LIST_DIR}/tools/compositor_smoke.cpp")
 	add_executable(compositor_smoke "${CMAKE_CURRENT_LIST_DIR}/tools/compositor_smoke.cpp")
 	target_link_libraries(compositor_smoke PRIVATE ${PACK_NAME})
+	set_target_properties(compositor_smoke PROPERTIES
+		RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+		RUNTIME_OUTPUT_DIRECTORY_DEBUG "${CMAKE_BINARY_DIR}/bin"
+		RUNTIME_OUTPUT_DIRECTORY_RELEASE "${CMAKE_BINARY_DIR}/bin"
+		RUNTIME_OUTPUT_DIRECTORY_RELWITHDEBINFO "${CMAKE_BINARY_DIR}/bin"
+		RUNTIME_OUTPUT_DIRECTORY_MINSIZEREL "${CMAKE_BINARY_DIR}/bin"
+	)
 endif()
 
 message(STATUS "Configured pack: ${PACK_NAME} (FBO compositor + layer masks)")
