@@ -2,8 +2,8 @@
   "name": "compositor",
   "version": "0.1.0",
   "license": "MIT",
-  "description": "rigCompositor hero — masked stripes, nested Multiply, orbiting circle",
-  "window": { "width": 800, "height": 800, "title": "rigCompositor — compositor (M toggles)" },
+  "description": "rigCompositor example — masked stripes, nested Multiply, orbiting circle",
+  "window": { "width": 800, "height": 800, "title": "rigCompositor — compositor (M toggles)", "samples": 4 },
   "dependencies": [
     { "name": "rigComponent", "url": "https://github.com/rigkid/rigComponent.git", "ref": "main" },
     { "name": "rigProject", "url": "https://github.com/rigkid/rigProject.git", "ref": "main" },

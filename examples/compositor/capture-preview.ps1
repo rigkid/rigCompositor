@@ -4,7 +4,7 @@ Add-Type -AssemblyName System.Drawing
 $exe = Join-Path $PSScriptRoot "build\bin\compositor.exe"
 $out = Join-Path $PSScriptRoot "img\preview.png"
 $work = Split-Path $exe
-if (-not (Test-Path $exe)) { throw "Build the hero first under $PSScriptRoot\build" }
+if (-not (Test-Path $exe)) { throw "Build the example first under $PSScriptRoot\build" }
 
 $ini = Join-Path $work "data\user\workspaces\imgui.ini"
 Remove-Item $ini -Force -ErrorAction SilentlyContinue

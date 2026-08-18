@@ -17,6 +17,7 @@ class CompositorApp : public rigkit::IApp {
 		window().width = 800;
 		window().height = 800;
 		window().title = "rigCompositor — compositor (M toggles)";
+		window().samples = 4;
 	}
 	void setup() override;
 	void update(float dt) override;

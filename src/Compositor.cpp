@@ -1,6 +1,9 @@
 #include "Compositor.h"
 
 #include "rendering/U_gladGlfw.h"
+#include "core/IApp.h"
+#include "core/RigKitEngine.h"
+#include "rendering/MsaaSupport.h"
 
 #include <algorithm>
 #include <cmath>
@@ -290,6 +293,28 @@ void Compositor::setBakeScale(float scale) {
 	}
 }
 
+void Compositor::setSamples(int samples) {
+	if (samples != m_samples) {
+		m_samples = samples;
+		clearCache();
+	}
+}
+
+int Compositor::effectiveSamples(const ecs::CCompositePass& pass) const {
+	int n = pass.samples;
+	if (n < 0) {
+		n = m_samples;
+	}
+	if (n < 0) {
+		if (auto* engine = RigKitEngine::getEngine(); engine && engine->getApp()) {
+			n = engine->getApp()->window().samples;
+		} else {
+			n = 0;
+		}
+	}
+	return n < 0 ? 0 : n;
+}
+
 void Compositor::clearCache() {
 	for (auto& [key, cache] : m_cache) {
 		(void)key;
@@ -305,19 +330,48 @@ void Compositor::destroyFbo(PassFbo& fbo) {
 		glDeleteTextures(1, &fbo.color);
 		fbo.color = 0;
 	}
+	if (fbo.colorRbo) {
+		glDeleteRenderbuffers(1, &fbo.colorRbo);
+		fbo.colorRbo = 0;
+	}
+	if (fbo.resolveFbo) {
+		glDeleteFramebuffers(1, &fbo.resolveFbo);
+		fbo.resolveFbo = 0;
+	}
 	if (fbo.fbo) {
 		glDeleteFramebuffers(1, &fbo.fbo);
 		fbo.fbo = 0;
 	}
 	fbo.width = 0;
 	fbo.height = 0;
+	fbo.samples = 1;
+	fbo.resolveDirty = false;
 }
 
-bool Compositor::ensureFbo(PassFbo& fbo, int width, int height) {
+void Compositor::resolveFbo(PassFbo& fbo) {
+	if (!fbo.resolveDirty || fbo.samples <= 1) {
+		return;
+	}
+	if (fbo.resolveFbo) {
+		GLint prev = 0;
+		glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev);
+		msaa::blitResolve(fbo.fbo, fbo.resolveFbo, fbo.width, fbo.height);
+		glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prev));
+	}
+	fbo.resolveDirty = false;
+}
+
+bool Compositor::ensureFbo(PassFbo& fbo, int width, int height, int samples) {
 	if (width <= 0 || height <= 0) {
 		return false;
 	}
-	if (fbo.fbo && fbo.width == width && fbo.height == height) {
+	const int want = samples;
+	int applied = msaa::clampSamples(want);
+	if (want > 1 && applied <= 1) {
+		spdlog::warn("[rigCompositor] MSAA {} requested; no GLES multisample+resolve, using 1",
+					 want);
+	}
+	if (fbo.fbo && fbo.width == width && fbo.height == height && fbo.samples == applied) {
 		return true;
 	}
 	destroyFbo(fbo);
@@ -325,39 +379,78 @@ bool Compositor::ensureFbo(PassFbo& fbo, int width, int height) {
 	GLint prevFbo = 0;
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prevFbo);
 
-	glGenTextures(1, &fbo.color);
-	glBindTexture(GL_TEXTURE_2D, fbo.color);
-	glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+	auto buildSimple = [&]() {
+		destroyFbo(fbo);
+		msaa::makeColorTexture(fbo.color, width, height, true);
+		glGenFramebuffers(1, &fbo.fbo);
+		glBindFramebuffer(GL_FRAMEBUFFER, fbo.fbo);
+		glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbo.color, 0);
+		fbo.samples = 1;
+		return msaa::fboComplete();
+	};
 
-	glGenFramebuffers(1, &fbo.fbo);
-	glBindFramebuffer(GL_FRAMEBUFFER, fbo.fbo);
-	glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbo.color, 0);
-	const bool ok = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-	glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
-	glBindTexture(GL_TEXTURE_2D, 0);
-	if (!ok) {
+	bool ok = false;
+	if (applied > 1 && msaa::canBlit()) {
+		glGenFramebuffers(1, &fbo.fbo);
+		glBindFramebuffer(GL_FRAMEBUFFER, fbo.fbo);
+		glGenRenderbuffers(1, &fbo.colorRbo);
+		glBindRenderbuffer(GL_RENDERBUFFER, fbo.colorRbo);
+		msaa::storeColor(applied, width, height);
+		glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER,
+								  fbo.colorRbo);
+		ok = msaa::fboComplete();
+		if (ok) {
+			glGenFramebuffers(1, &fbo.resolveFbo);
+			glBindFramebuffer(GL_FRAMEBUFFER, fbo.resolveFbo);
+			msaa::makeColorTexture(fbo.color, width, height, true);
+			glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, fbo.color,
+								   0);
+			ok = msaa::fboComplete();
+		}
+		if (ok) {
+			fbo.samples = applied;
+		}
+	} else if (applied > 1 && msaa::canExtToTexture()) {
+#if defined(RIGKIT_GLES)
+		msaa::makeColorTexture(fbo.color, width, height, true);
+		glGenFramebuffers(1, &fbo.fbo);
+		glBindFramebuffer(GL_FRAMEBUFFER, fbo.fbo);
+		msaa::attachColorExt(fbo.color, applied);
+		ok = msaa::fboComplete();
+		if (ok) {
+			fbo.samples = applied;
+		}
+#endif
+	}
+
+	if (!ok && !buildSimple()) {
 		spdlog::error("[rigCompositor] incomplete FBO {}x{}", width, height);
+		glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+		glBindTexture(GL_TEXTURE_2D, 0);
 		destroyFbo(fbo);
 		return false;
 	}
+	if (!ok && want > 1) {
+		spdlog::warn("[rigCompositor] MSAA {} failed completeness; using 1", want);
+	}
+
+	glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+	glBindTexture(GL_TEXTURE_2D, 0);
 	fbo.width = width;
 	fbo.height = height;
 	return true;
 }
 
-bool Compositor::ensurePassFbos(PassCache& cache, int width, int height, bool needMask) {
-	if (!ensureFbo(cache.color, width, height)) {
+bool Compositor::ensurePassFbos(PassCache& cache, int width, int height, bool needMask,
+								int samples) {
+	if (!ensureFbo(cache.color, width, height, samples)) {
 		return false;
 	}
 	if (needMask) {
-		if (!ensureFbo(cache.mask, width, height)) {
+		if (!ensureFbo(cache.mask, width, height, samples)) {
 			return false;
 		}
-		if (!ensureFbo(cache.resolved, width, height)) {
+		if (!ensureFbo(cache.resolved, width, height, 1)) {
 			return false;
 		}
 	}
@@ -365,37 +458,47 @@ bool Compositor::ensurePassFbos(PassCache& cache, int width, int height, bool ne
 }
 
 bool Compositor::ensureBackdrop(int width, int height) {
-	return ensureFbo(m_backdrop, width, height);
+	return ensureFbo(m_backdrop, width, height, 1);
 }
 
 void Compositor::captureBackdrop(int width, int height) {
 	if (!ensureBackdrop(width, height)) {
 		return;
 	}
-	// GLES2-friendly: copy current color buffer into backdrop texture.
+	if (m_boundSamples > 1 && msaa::canBlit()) {
+		GLint prev = 0;
+		glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev);
+		msaa::blitResolve(static_cast<GLuint>(prev), m_backdrop.fbo, width, height);
+		glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prev));
+		return;
+	}
 	glBindTexture(GL_TEXTURE_2D, m_backdrop.color);
 	glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
 	glBindTexture(GL_TEXTURE_2D, 0);
 }
 
-void Compositor::beginFbo(const PassFbo& fbo) {
+void Compositor::beginFbo(PassFbo& fbo) {
 	FboBind prev;
 	glGetIntegerv(GL_FRAMEBUFFER_BINDING, &prev.fbo);
 	glGetIntegerv(GL_VIEWPORT, prev.viewport);
+	prev.samples = m_boundSamples;
 	m_fboStack.push_back(prev);
 	glBindFramebuffer(GL_FRAMEBUFFER, fbo.fbo);
 	glViewport(0, 0, fbo.width, fbo.height);
+	m_boundSamples = fbo.samples;
 }
 
 void Compositor::endFbo() {
 	if (m_fboStack.empty()) {
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);
+		m_boundSamples = 1;
 		return;
 	}
 	const FboBind prev = m_fboStack.back();
 	m_fboStack.pop_back();
 	glBindFramebuffer(GL_FRAMEBUFFER, static_cast<GLuint>(prev.fbo));
 	glViewport(prev.viewport[0], prev.viewport[1], prev.viewport[2], prev.viewport[3]);
+	m_boundSamples = prev.samples;
 }
 
 void Compositor::ensureBlendShader() {
@@ -441,7 +544,8 @@ void Compositor::ensureBlendShader() {
 		glBindBuffer(GL_ARRAY_BUFFER, m_quadVbo);
 		glBufferData(GL_ARRAY_BUFFER, sizeof(verts), verts, GL_STATIC_DRAW);
 		glEnableVertexAttribArray(0);
-		glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float), reinterpret_cast<void*>(0));
+		glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
+							  reinterpret_cast<void*>(0));
 		glEnableVertexAttribArray(1);
 		glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4 * sizeof(float),
 							  reinterpret_cast<void*>(2 * sizeof(float)));
@@ -449,7 +553,7 @@ void Compositor::ensureBlendShader() {
 	}
 
 	if (!m_whiteMask.fbo) {
-		ensureFbo(m_whiteMask, 1, 1);
+		ensureFbo(m_whiteMask, 1, 1, 1);
 		beginFbo(m_whiteMask);
 		glClearColor(1.f, 1.f, 1.f, 1.f);
 		glClear(GL_COLOR_BUFFER_BIT);
@@ -500,8 +604,8 @@ void Compositor::blitPass(const PassCache& cache, const ecs::CCompositePass& pas
 	// Canvas units, origin top-left (Y down) — same as SolidFillDrawer.
 	const float L = 0.f, R = canvas.x, B = canvas.y, T = 0.f;
 	const float ortho[16] = {
-		2.f / (R - L), 0, 0, 0, 0, 2.f / (T - B), 0, 0, 0, 0, -1.f, 0,
-		-(R + L) / (R - L), -(T + B) / (T - B), 0, 1.f,
+		2.f / (R - L),		0, 0,	0, 0, 2.f / (T - B), 0, 0, 0, 0, -1.f, 0, -(R + L) / (R - L),
+		-(T + B) / (T - B), 0, 1.f,
 	};
 	glUniformMatrix4fv(glGetUniformLocation(m_program, "uMVP"), 1, GL_FALSE, ortho);
 	glUniform4f(glGetUniformLocation(m_program, "uRect"), 0.f, 0.f, canvas.x, canvas.y);
@@ -656,9 +760,12 @@ bool Compositor::bake(entt::entity key, ecs::CCompositePass& pass, const DrawFn&
 	const int bh = static_cast<int>(std::ceil(canvas.y * scale));
 	PassCache& cache = m_cache[key];
 	const bool needMask = pass.maskSource != static_cast<int>(ecs::CompositeMaskSource::None);
+	const int samples = effectiveSamples(pass);
+	const int applied = msaa::clampSamples(samples);
 
-	const bool reallocated = !cache.color.fbo || cache.color.width != bw || cache.color.height != bh;
-	if (!ensurePassFbos(cache, bw, bh, needMask)) {
+	const bool reallocated = !cache.color.fbo || cache.color.width != bw ||
+							 cache.color.height != bh || cache.color.samples != applied;
+	if (!ensurePassFbos(cache, bw, bh, needMask, samples)) {
 		return false;
 	}
 
@@ -667,6 +774,8 @@ bool Compositor::bake(entt::entity key, ecs::CCompositePass& pass, const DrawFn&
 		glClearColor(0.f, 0.f, 0.f, 0.f);
 		glClear(GL_COLOR_BUFFER_BIT);
 		drawColor();
+		cache.color.resolveDirty = cache.color.samples > 1;
+		resolveFbo(cache.color);
 		endFbo();
 
 		if (needMask) {
@@ -679,6 +788,8 @@ bool Compositor::bake(entt::entity key, ecs::CCompositePass& pass, const DrawFn&
 				glClearColor(1.f, 1.f, 1.f, 1.f);
 				glClear(GL_COLOR_BUFFER_BIT);
 			}
+			cache.mask.resolveDirty = cache.mask.samples > 1;
+			resolveFbo(cache.mask);
 			endFbo();
 			resolveMask(cache, pass.invertMask);
 		}

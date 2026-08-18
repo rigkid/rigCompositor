@@ -9,11 +9,10 @@
 int main() {
 	using namespace rigkit;
 
-	const char* modes[] = {"normal",	 "multiply",	"screen",	  "overlay",
-						   "darken",	 "lighten",		"color-dodge", "color-burn",
-						   "hard-light", "soft-light",	"difference",  "exclusion",
-						   "hue",		 "saturation",	"color",	   "luminosity",
-						   "add",		 "subtract",	"disabled"};
+	const char* modes[] = {"normal",	 "multiply",	"screen",	  "overlay",	"darken",
+						   "lighten",	 "color-dodge", "color-burn", "hard-light", "soft-light",
+						   "difference", "exclusion",	"hue",		  "saturation", "color",
+						   "luminosity", "add",			"subtract",	  "disabled"};
 	for (const char* name : modes) {
 		const auto mode = ecs::blendModeFromString(name);
 		const char* back = ecs::blendModeToString(mode);
@@ -32,12 +31,17 @@ int main() {
 	const auto layer = reg.create();
 	reg.emplace<ecs::CPlotLayer>(layer);
 	compositor::setPathLayerMask(reg, layer, 2);
-	if (!compositor::hasPathLayerMask(reg, layer) || compositor::layerMaskPathIndex(reg, layer) != 2) {
+	if (!compositor::hasPathLayerMask(reg, layer) ||
+		compositor::layerMaskPathIndex(reg, layer) != 2) {
 		std::fprintf(stderr, "compositor_smoke: setPathLayerMask failed\n");
 		return 1;
 	}
 	if (!reg.all_of<ecs::CCompositePass>(layer)) {
 		std::fprintf(stderr, "compositor_smoke: missing CCompositePass\n");
+		return 1;
+	}
+	if (reg.get<ecs::CCompositePass>(layer).samples != -1) {
+		std::fprintf(stderr, "compositor_smoke: CCompositePass.samples must default to inherit\n");
 		return 1;
 	}
 	const auto& L = reg.get<ecs::CPlotLayer>(layer);

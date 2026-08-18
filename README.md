@@ -18,6 +18,7 @@ on **rigPlotComponent**. Soft/CPU masks stay in **rigVectorEditor**.
 
 rigkit::compositor::Compositor compositor;
 compositor.setCanvasSize(800, 800);
+// compositor.setSamples(4); // optional; default -1 inherits window().samples
 
 rigkit::ecs::CCompositePass pass;
 pass.maskSource = static_cast<int>(rigkit::ecs::CompositeMaskSource::PathIndex);
@@ -50,6 +51,10 @@ die before the window context.
 content. Give path masks a fill — geometry alone draws nothing.
 
 ## Blend modes
+
+Bake FBO MSAA: `CCompositePass::samples` (-1 inherits `Compositor::setSamples`, which
+inherits `window().samples`). 0 is off. GLES without a multisample+resolve
+extension falls back to 1.
 
 `CCompositePass::blendMode` uses `ecs::BlendMode`. Blitting samples a backdrop
 copy of the current framebuffer so non-separable modes (Overlay, Hue, …) match
@@ -86,7 +91,7 @@ copy of the current framebuffer so non-separable modes (Overlay, Hue, …) match
 
 Helpers: `ecs::blendModeToString` / `ecs::blendModeFromString`
 
-## Hero
+## Example
 
 [compositor](examples/compositor/) — checkerboard, striped layer masked by an
 orbiting circle, nested Multiply bake. Press M to toggle the compositor.

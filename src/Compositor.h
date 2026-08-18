@@ -2,9 +2,9 @@
 
 #include "CCompositePass.h"
 
+#include <glm/glm.hpp>
 #include <entt/entt.hpp>
 #include <functional>
-#include <glm/glm.hpp>
 #include <unordered_map>
 #include <vector>
 
@@ -19,8 +19,10 @@ namespace compositor {
  * Nested passes: call composite() from a parent drawColor callback. Each pass
  * pushes its FBO bind (and viewport) so the parent framebuffer is restored.
  *
- * Backdrop capture uses glCopyTexSubImage2D (no glBlitFramebuffer) so Pi GLES2
- * stays on the happy path.
+ * Layer FBO MSAA: `setSamples(-1)` inherits `window().samples`. A pass may
+ * override with `CCompositePass::samples`. GLES without a multisample+resolve
+ * extension falls back to 1 and logs. Backdrop copy stays `glCopyTexSubImage2D`
+ * for 1-sample dests; MSAA dests resolve with blit when the extension exists.
  *
  * ImGui artboards: call bake() then presentTexture() + AddImage (mask already
  * resolved into the present tex when a mask is active).
@@ -40,6 +42,13 @@ class Compositor {
 
 	void setBakeScale(float scale);
 	float bakeScale() const { return m_bakeScale; }
+
+	/**
+	 * @brief Default bake-FBO MSAA for passes that leave `CCompositePass::samples` at -1.
+	 * @details -1 inherits `window().samples`. 0 is off. Recreates cached FBOs.
+	 */
+	void setSamples(int samples);
+	int samples() const { return m_samples; }
 
 	void clearCache();
 
@@ -67,9 +76,13 @@ class Compositor {
   private:
 	struct PassFbo {
 		unsigned int fbo = 0;
+		unsigned int resolveFbo = 0;
 		unsigned int color = 0;
+		unsigned int colorRbo = 0;
 		int width = 0;
 		int height = 0;
+		int samples = 1;
+		bool resolveDirty = false;
 	};
 
 	struct PassCache {
@@ -78,9 +91,11 @@ class Compositor {
 		PassFbo resolved;
 	};
 
-	bool ensureFbo(PassFbo& fbo, int width, int height);
+	bool ensureFbo(PassFbo& fbo, int width, int height, int samples);
 	void destroyFbo(PassFbo& fbo);
-	bool ensurePassFbos(PassCache& cache, int width, int height, bool needMask);
+	void resolveFbo(PassFbo& fbo);
+	bool ensurePassFbos(PassCache& cache, int width, int height, bool needMask, int samples);
+	int effectiveSamples(const ecs::CCompositePass& pass) const;
 	bool ensureBackdrop(int width, int height);
 	void captureBackdrop(int width, int height);
 	void ensureBlendShader();
@@ -89,16 +104,19 @@ class Compositor {
 	void blitPass(const PassCache& cache, const ecs::CCompositePass& pass, bool needMask,
 				  const glm::vec2& canvas);
 
-	void beginFbo(const PassFbo& fbo);
+	void beginFbo(PassFbo& fbo);
 	void endFbo();
 
 	struct FboBind {
 		int fbo = 0;
 		int viewport[4] = {0, 0, 0, 0};
+		int samples = 1;
 	};
 
 	glm::vec2 m_canvasSize{0.f, 0.f};
 	float m_bakeScale{1.f};
+	int m_samples = -1;
+	int m_boundSamples = 1;
 	std::unordered_map<entt::entity, PassCache> m_cache;
 
 	PassFbo m_backdrop;
