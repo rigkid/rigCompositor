@@ -1,11 +1,11 @@
 #pragma once
 
-#include "Compositor.h"
-#include "SolidFillDrawer.h"
-#include "core/U_core.h"
-
 #include <entt/entt.hpp>
 #include <memory>
+
+#include "core/U_core.h"
+#include "Compositor.h"
+#include "SolidFillDrawer.h"
 
 /**
  * @brief Checkerboard + masked stripes + nested Multiply bake.
@@ -16,7 +16,7 @@ class CompositorApp : public rigkit::IApp {
 	CompositorApp() {
 		window().width = 800;
 		window().height = 800;
-		window().title = "rigCompositor — compositor (M toggles)";
+		window().title = "rigCompositor - compositor (M toggles)";
 		window().samples = 4;
 	}
 	void setup() override;

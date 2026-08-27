@@ -1,12 +1,12 @@
 #include "app.h"
 
-#include "core/RigKitEngine.h"
 #include "core/pack/MPack.h"
+#include "core/RigKitEngine.h"
+#include "rendering/U_gladGlfw.h"
 #include "packs/rigComponent/src/rigComponent.h"
 #include "packs/rigCompositor/src/rigCompositor.h"
 #include "packs/rigPlotComponent/src/rigPlotComponent.h"
 #include "packs/rigProject/src/rigProject.h"
-#include "rendering/U_gladGlfw.h"
 
 #include <cmath>
 #include <vector>

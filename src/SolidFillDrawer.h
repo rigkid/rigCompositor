@@ -10,7 +10,7 @@ namespace compositor {
 /**
  * @brief Minimal solid-fill polygon drawer for FBO bake callbacks (GLES2-safe).
  * @details Expects canvas units with origin top-left (Y down), matching SVG/plot mm.
- * fillPolygon fans from the first vertex — convex regions only. Concave or
+ * fillPolygon fans from the first vertex - convex regions only. Concave or
  * compound shapes (letter counters) must come pre-triangulated via fillTriangles.
  */
 class SolidFillDrawer {

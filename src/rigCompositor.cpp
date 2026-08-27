@@ -1,8 +1,8 @@
 #include "rigCompositor.h"
 
-#include "core/pack/PackRegistry.h"
 #include <memory>
 #include <spdlog/spdlog.h>
+#include "core/pack/PackRegistry.h"
 
 namespace rigkit {
 

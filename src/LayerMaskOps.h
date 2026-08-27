@@ -1,9 +1,9 @@
 #pragma once
 
+#include <entt/entt.hpp>
+
 #include "CCompositePass.h"
 #include "CPlotLayer.h"
-
-#include <entt/entt.hpp>
 
 namespace rigkit {
 namespace compositor {

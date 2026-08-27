@@ -1,9 +1,9 @@
 #include "Compositor.h"
 
-#include "rendering/U_gladGlfw.h"
 #include "core/IApp.h"
 #include "core/RigKitEngine.h"
 #include "rendering/MsaaSupport.h"
+#include "rendering/U_gladGlfw.h"
 
 #include <algorithm>
 #include <cmath>
@@ -601,7 +601,7 @@ void Compositor::blitPass(const PassCache& cache, const ecs::CCompositePass& pas
 	glUniform1i(glGetUniformLocation(m_program, "blendMode"), pass.blendMode);
 	glUniform1i(glGetUniformLocation(m_program, "useMask"), 0);
 
-	// Canvas units, origin top-left (Y down) — same as SolidFillDrawer.
+	// Canvas units, origin top-left (Y down) - same as SolidFillDrawer.
 	const float L = 0.f, R = canvas.x, B = canvas.y, T = 0.f;
 	const float ortho[16] = {
 		2.f / (R - L),		0, 0,	0, 0, 2.f / (T - B), 0, 0, 0, 0, -1.f, 0, -(R + L) / (R - L),

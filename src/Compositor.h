@@ -1,12 +1,11 @@
 #pragma once
 
-#include "CCompositePass.h"
-
-#include <glm/glm.hpp>
 #include <entt/entt.hpp>
 #include <functional>
+#include <glm/glm.hpp>
 #include <unordered_map>
 #include <vector>
+#include "CCompositePass.h"
 
 namespace rigkit {
 namespace compositor {
@@ -14,7 +13,7 @@ namespace compositor {
 /**
  * @brief FBO bake + SVG blend blit for layer composite passes.
  * @details Uses sampler2D (GLES2 / Pi). Callers supply draw callbacks for color
- * bake and optional mask bake — this pack does not walk a plot layer tree.
+ * bake and optional mask bake - this pack does not walk a plot layer tree.
  *
  * Nested passes: call composite() from a parent drawColor callback. Each pass
  * pushes its FBO bind (and viewport) so the parent framebuffer is restored.

@@ -1,8 +1,7 @@
 #include "SolidFillDrawer.h"
 
-#include "rendering/U_gladGlfw.h"
-
 #include <spdlog/spdlog.h>
+#include "rendering/U_gladGlfw.h"
 
 namespace rigkit {
 namespace compositor {
