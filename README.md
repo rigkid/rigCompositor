@@ -91,27 +91,4 @@ copy of the current framebuffer so non-separable modes (Overlay, Hue, ...) match
 
 Helpers: `ecs::blendModeToString` / `ecs::blendModeFromString`
 
-## Example
-
-[compositor](examples/compositor/) - checkerboard, striped layer masked by an
-orbiting circle, nested Multiply bake. Press M to toggle the compositor.
-
-```bash
-cmake -S examples/compositor -B examples/compositor/build
-cmake --build examples/compositor/build --target compositor
-```
-
-## Smoke
-
-```bash
-cmake --build examples/compositor/build --target compositor_smoke
-./examples/compositor/build/bin/compositor_smoke
-```
-
-## Does not
-
-- Walk plot layers (svgEditor / artboard wires that)
-- Paint or edit masks (rigVectorEditor `SoftMaskOps`)
-- Own a GL context - the app creates and destroys `Compositor`
-
 [API/docs](https://rigkid.github.io/rigCompositor/)
