@@ -3,7 +3,6 @@
 #include <entt/entt.hpp>
 
 #include "CCompositePass.h"
-#include "CPlotLayer.h"
 
 namespace rigkit {
 namespace compositor {
@@ -41,7 +40,7 @@ inline entt::entity findLayerForMaskPath(const entt::registry& reg, int pathInde
 
 /**
  * @brief Attach a path in the layer's CPaths bag as the FBO + soft mask.
- * @details Writes CCompositePass and mirrors mask fields onto CPlotLayer.
+ * @details Writes CCompositePass only.
  */
 inline void setPathLayerMask(entt::registry& reg, entt::entity layer, int pathIndex) {
 	if (layer == entt::null || !reg.valid(layer) || pathIndex < 0) {
@@ -59,29 +58,16 @@ inline void setPathLayerMask(entt::registry& reg, entt::entity layer, int pathIn
 	}
 	reg.emplace_or_replace<ecs::CCompositePass>(layer, pass);
 
-	if (reg.all_of<ecs::CPlotLayer>(layer)) {
-		auto& L = reg.get<ecs::CPlotLayer>(layer);
-		L.maskSource = static_cast<int>(ecs::PlotMaskSource::PathIndex);
-		L.maskPathIndex = pathIndex;
-		L.invertMask = pass.invertMask;
-	}
-
 	ecs::markCompositePassDirty(reg, layer);
 }
 
-/** @brief Remove composite pass; clear soft-mask fields on CPlotLayer. */
+/** @brief Remove composite pass (mask + blend) from the layer. */
 inline void clearLayerMask(entt::registry& reg, entt::entity layer) {
 	if (layer == entt::null || !reg.valid(layer)) {
 		return;
 	}
 	if (reg.all_of<ecs::CCompositePass>(layer)) {
 		reg.remove<ecs::CCompositePass>(layer);
-	}
-	if (reg.all_of<ecs::CPlotLayer>(layer)) {
-		auto& L = reg.get<ecs::CPlotLayer>(layer);
-		L.maskSource = static_cast<int>(ecs::PlotMaskSource::None);
-		L.maskPathIndex = -1;
-		L.invertMask = false;
 	}
 }
 

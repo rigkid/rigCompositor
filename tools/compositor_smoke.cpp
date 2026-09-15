@@ -29,7 +29,6 @@ int main() {
 
 	entt::registry reg;
 	const auto layer = reg.create();
-	reg.emplace<ecs::CPlotLayer>(layer);
 	compositor::setPathLayerMask(reg, layer, 2);
 	if (!compositor::hasPathLayerMask(reg, layer) ||
 		compositor::layerMaskPathIndex(reg, layer) != 2) {
@@ -44,9 +43,10 @@ int main() {
 		std::fprintf(stderr, "compositor_smoke: CCompositePass.samples must default to inherit\n");
 		return 1;
 	}
-	const auto& L = reg.get<ecs::CPlotLayer>(layer);
-	if (L.maskPathIndex != 2 || L.maskSource != static_cast<int>(ecs::PlotMaskSource::PathIndex)) {
-		std::fprintf(stderr, "compositor_smoke: CPlotLayer soft mask not synced\n");
+	if (static_cast<int>(ecs::blendModeFromString("add")) != 6 ||
+		static_cast<int>(ecs::blendModeFromString("color-dodge")) != 12 ||
+		static_cast<int>(ecs::blendModeFromString("disabled")) != 18) {
+		std::fprintf(stderr, "compositor_smoke: BlendMode ordinals do not match CRenderBlend\n");
 		return 1;
 	}
 	if (compositor::findLayerForMaskPath(reg, 2) != layer) {

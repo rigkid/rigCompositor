@@ -60,34 +60,29 @@ extension falls back to 1.
 copy of the current framebuffer so non-separable modes (Overlay, Hue, ...) match
 [Compositing and Blending Level 1](https://www.w3.org/TR/compositing-1/).
 
-**SVG / CSS `mix-blend-mode` (16):**
+Same ordinals as `CRenderBlend` / `rig.render.blend` (`add`=6, `color-dodge`=12, `disabled`=18):
 
-| Enum | String |
-|------|--------|
-| `Normal` | `normal` |
-| `Multiply` | `multiply` |
-| `Screen` | `screen` |
-| `Overlay` | `overlay` |
-| `Darken` | `darken` |
-| `Lighten` | `lighten` |
-| `ColorDodge` | `color-dodge` |
-| `ColorBurn` | `color-burn` |
-| `HardLight` | `hard-light` |
-| `SoftLight` | `soft-light` |
-| `Difference` | `difference` |
-| `Exclusion` | `exclusion` |
-| `Hue` | `hue` |
-| `Saturation` | `saturation` |
-| `Color` | `color` |
-| `Luminosity` | `luminosity` |
-
-**Extras:**
-
-| Enum | String |
-|------|--------|
-| `Add` | `add` |
-| `Subtract` | `subtract` |
-| `Disabled` | `disabled` |
+| Enum | String | Int |
+|------|--------|-----|
+| `Normal` | `normal` | 0 |
+| `Multiply` | `multiply` | 1 |
+| `Screen` | `screen` | 2 |
+| `Overlay` | `overlay` | 3 |
+| `Darken` | `darken` | 4 |
+| `Lighten` | `lighten` | 5 |
+| `Add` | `add` | 6 |
+| `Subtract` | `subtract` | 7 |
+| `Difference` | `difference` | 8 |
+| `Exclusion` | `exclusion` | 9 |
+| `HardLight` | `hard-light` | 10 |
+| `SoftLight` | `soft-light` | 11 |
+| `ColorDodge` | `color-dodge` | 12 |
+| `ColorBurn` | `color-burn` | 13 |
+| `Hue` | `hue` | 14 |
+| `Saturation` | `saturation` | 15 |
+| `Color` | `color` | 16 |
+| `Luminosity` | `luminosity` | 17 |
+| `Disabled` | `disabled` | 18 |
 
 Helpers: `ecs::blendModeToString` / `ecs::blendModeFromString`
 
