@@ -306,8 +306,8 @@ int Compositor::effectiveSamples(const ecs::CCompositePass& pass) const {
 		n = m_samples;
 	}
 	if (n < 0) {
-		if (auto* engine = RigKitEngine::getEngine(); engine && engine->getApp()) {
-			n = engine->getApp()->window().samples;
+		if (m_engine && m_engine->getApp()) {
+			n = m_engine->getApp()->window().samples;
 		} else {
 			n = 0;
 		}

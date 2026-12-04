@@ -8,6 +8,9 @@
 #include "CCompositePass.h"
 
 namespace rigkit {
+
+class RigKitEngine;
+
 namespace compositor {
 
 /**
@@ -44,10 +47,18 @@ class Compositor {
 
 	/**
 	 * @brief Default bake-FBO MSAA for passes that leave `CCompositePass::samples` at -1.
-	 * @details -1 inherits `window().samples`. 0 is off. Recreates cached FBOs.
+	 * @details -1 inherits `window().samples` via @ref setEngine. 0 is off. Recreates
+	 * cached FBOs.
 	 */
 	void setSamples(int samples);
 	int samples() const { return m_samples; }
+
+	/**
+	 * @brief Host engine for `window().samples` when compositor/pass samples are -1.
+	 * @details Same pattern as Canvas. Null means inherit falls through to 0.
+	 */
+	void setEngine(RigKitEngine* engine) { m_engine = engine; }
+	RigKitEngine* engine() const { return m_engine; }
 
 	void clearCache();
 
@@ -115,6 +126,7 @@ class Compositor {
 	glm::vec2 m_canvasSize{0.f, 0.f};
 	float m_bakeScale{1.f};
 	int m_samples = -1;
+	RigKitEngine* m_engine = nullptr;
 	int m_boundSamples = 1;
 	std::unordered_map<entt::entity, PassCache> m_cache;
 

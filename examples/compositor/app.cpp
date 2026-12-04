@@ -67,6 +67,7 @@ void CompositorApp::setup() {
 
 	m_compositor = std::make_unique<rigkit::compositor::Compositor>();
 	m_drawer = std::make_unique<rigkit::compositor::SolidFillDrawer>();
+	m_compositor->setEngine(m_engine);
 	m_compositor->setCanvasSize(static_cast<int>(kCanvas), static_cast<int>(kCanvas));
 }
 
