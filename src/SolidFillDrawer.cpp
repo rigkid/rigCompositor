@@ -1,9 +1,9 @@
 #include "SolidFillDrawer.h"
 
+#include "rendering/U_gladGlfw.h"
 #include <algorithm>
 #include <cmath>
 #include <spdlog/spdlog.h>
-#include "rendering/U_gladGlfw.h"
 
 namespace rigkit {
 namespace compositor {
@@ -136,28 +136,41 @@ void pushSegmentQuad(std::vector<float>& out, const glm::vec2& a, const glm::vec
 SolidFillDrawer::SolidFillDrawer() = default;
 
 SolidFillDrawer::~SolidFillDrawer() {
+	const bool glAlive = glfwGetCurrentContext() != nullptr;
 	if (m_vbo) {
-		glDeleteBuffers(1, &m_vbo);
+		if (glAlive) {
+			glDeleteBuffers(1, &m_vbo);
+		}
 		m_vbo = 0;
 	}
 	if (m_vao) {
-		glDeleteVertexArrays(1, &m_vao);
+		if (glAlive) {
+			glDeleteVertexArrays(1, &m_vao);
+		}
 		m_vao = 0;
 	}
 	if (m_program) {
-		glDeleteProgram(m_program);
+		if (glAlive) {
+			glDeleteProgram(m_program);
+		}
 		m_program = 0;
 	}
 	if (m_texVbo) {
-		glDeleteBuffers(1, &m_texVbo);
+		if (glAlive) {
+			glDeleteBuffers(1, &m_texVbo);
+		}
 		m_texVbo = 0;
 	}
 	if (m_texVao) {
-		glDeleteVertexArrays(1, &m_texVao);
+		if (glAlive) {
+			glDeleteVertexArrays(1, &m_texVao);
+		}
 		m_texVao = 0;
 	}
 	if (m_texProgram) {
-		glDeleteProgram(m_texProgram);
+		if (glAlive) {
+			glDeleteProgram(m_texProgram);
+		}
 		m_texProgram = 0;
 	}
 }
@@ -268,8 +281,9 @@ void SolidFillDrawer::begin(float canvasW, float canvasH) {
 	}
 	const float L = 0.f, R = canvasW, T = 0.f, B = canvasH;
 	const float ortho[16] = {
-		2.f / (R - L), 0.f, 0.f, 0.f, 0.f, 2.f / (T - B), 0.f, 0.f, 0.f, 0.f, -1.f, 0.f,
-		-(R + L) / (R - L), -(T + B) / (T - B), 0.f, 1.f,
+		2.f / (R - L), 0.f, 0.f, 0.f,  0.f, 2.f / (T - B),		0.f,
+		0.f,		   0.f, 0.f, -1.f, 0.f, -(R + L) / (R - L), -(T + B) / (T - B),
+		0.f,		   1.f,
 	};
 	for (int i = 0; i < 16; ++i) {
 		m_ortho[i] = ortho[i];
@@ -373,8 +387,7 @@ void SolidFillDrawer::fillRect(const glm::vec2& p0, const glm::vec2& p1, const g
 
 void SolidFillDrawer::strokeRect(const glm::vec2& p0, const glm::vec2& p1, float width,
 								 const glm::vec4& rgba) {
-	const std::vector<glm::vec2> box = {
-		{p0.x, p0.y}, {p1.x, p0.y}, {p1.x, p1.y}, {p0.x, p1.y}};
+	const std::vector<glm::vec2> box = {{p0.x, p0.y}, {p1.x, p0.y}, {p1.x, p1.y}, {p0.x, p1.y}};
 	fillPolylineRibbon(box, true, width, rgba);
 }
 

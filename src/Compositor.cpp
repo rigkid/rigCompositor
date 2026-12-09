@@ -1,13 +1,15 @@
 #include "Compositor.h"
 
+#include "rendering/U_gladGlfw.h"
+#include "CRenderBlend.h"
 #include "core/IApp.h"
 #include "core/RigKitEngine.h"
 #include "rendering/MsaaSupport.h"
-#include "rendering/U_gladGlfw.h"
 
 #include <algorithm>
 #include <cmath>
 #include <spdlog/spdlog.h>
+#include <string>
 
 namespace rigkit {
 namespace compositor {
@@ -40,8 +42,7 @@ GLuint compileShader(GLenum type, const char* src) {
 }
 
 #if defined(RIGKIT_GLES)
-const char* kBlendVert = R"GLSL(
-#version 100
+const char* kBlendVert = R"GLSL(#version 100
 attribute vec2 aPos;
 attribute vec2 aUV;
 varying vec2 vUV;
@@ -53,100 +54,8 @@ void main() {
 	gl_Position = uMVP * vec4(p, 0.0, 1.0);
 }
 )GLSL";
-
-const char* kBlendFrag = R"GLSL(
-#version 100
-precision mediump float;
-uniform sampler2D tex0;
-uniform sampler2D maskTex;
-uniform sampler2D backdropTex;
-uniform vec2 backdropSize;
-uniform int blendMode;
-uniform int useMask;
-varying vec2 vUV;
-
-float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
-vec3 clipColor(vec3 c) {
-	float l = lum(c);
-	float n = min(min(c.r, c.g), c.b);
-	float x = max(max(c.r, c.g), c.b);
-	if (n < 0.0) c = l + (((c - l) * l) / (l - n + 1e-6));
-	if (x > 1.0) c = l + (((c - l) * (1.0 - l)) / (x - l + 1e-6));
-	return c;
-}
-vec3 setLum(vec3 c, float l) { return clipColor(c + (l - lum(c))); }
-float sat(vec3 c) { return max(max(c.r, c.g), c.b) - min(min(c.r, c.g), c.b); }
-vec3 setSat(vec3 c, float s) {
-	float mn = min(min(c.r, c.g), c.b);
-	float mx = max(max(c.r, c.g), c.b);
-	if (mx > mn) return (c - mn) * (s / (mx - mn));
-	return vec3(0.0);
-}
-float softLightD(float cb) {
-	if (cb <= 0.25) return ((16.0 * cb - 12.0) * cb + 4.0) * cb;
-	return sqrt(cb);
-}
-float blendChannel(float cb, float cs, int mode) {
-	if (mode == 1) return cb * cs;
-	if (mode == 2) return cb + cs - cb * cs;
-	if (mode == 3) return (cb <= 0.5) ? (2.0 * cb * cs) : (1.0 - 2.0 * (1.0 - cb) * (1.0 - cs));
-	if (mode == 4) return min(cb, cs);
-	if (mode == 5) return max(cb, cs);
-	if (mode == 6) {
-		if (cb == 0.0) return 0.0;
-		if (cs == 1.0) return 1.0;
-		return min(1.0, cb / (1.0 - cs));
-	}
-	if (mode == 7) {
-		if (cb == 1.0) return 1.0;
-		if (cs == 0.0) return 0.0;
-		return 1.0 - min(1.0, (1.0 - cb) / cs);
-	}
-	if (mode == 8) return (cs <= 0.5) ? (cb * 2.0 * cs) : (cb + (2.0 * cs - 1.0) - cb * (2.0 * cs - 1.0));
-	if (mode == 9) {
-		if (cs <= 0.5) return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb);
-		return cb + (2.0 * cs - 1.0) * (softLightD(cb) - cb);
-	}
-	if (mode == 10) return abs(cb - cs);
-	if (mode == 11) return cb + cs - 2.0 * cb * cs;
-	if (mode == 17) return max(cb - cs, 0.0);
-	return cs;
-}
-vec3 blendFn(vec3 cb, vec3 cs, int mode) {
-	if (mode == 12) return setLum(setSat(cs, sat(cb)), lum(cb));
-	if (mode == 13) return setLum(setSat(cb, sat(cs)), lum(cb));
-	if (mode == 14) return setLum(cs, lum(cb));
-	if (mode == 15) return setLum(cb, lum(cs));
-	if (mode == 0 || mode == 18) return cs;
-	return vec3(blendChannel(cb.r, cs.r, mode), blendChannel(cb.g, cs.g, mode), blendChannel(cb.b, cs.b, mode));
-}
-void main() {
-	vec4 src = texture2D(tex0, vUV);
-	float maskA = 1.0;
-	if (useMask != 0) maskA = texture2D(maskTex, vUV).a;
-	float as = clamp(src.a * maskA, 0.0, 1.0);
-	vec3 Cs = src.rgb;
-	vec2 bUV = gl_FragCoord.xy / max(backdropSize, vec2(1.0));
-	vec4 dst = texture2D(backdropTex, bUV);
-	float ab = clamp(dst.a, 0.0, 1.0);
-	vec3 Cb = dst.rgb;
-	if (blendMode == 18) { gl_FragColor = vec4(Cs, as); return; }
-	if (blendMode == 16) {
-		vec3 co = as * Cs + ab * Cb;
-		float ao = min(as + ab, 1.0);
-		gl_FragColor = vec4(co / max(ao, 1e-6), ao);
-		return;
-	}
-	vec3 Bcol = blendFn(Cb, Cs, blendMode);
-	vec3 Cr = (1.0 - ab) * Cs + ab * Bcol;
-	float ao = as + ab * (1.0 - as);
-	vec3 Co = (as * Cr + (1.0 - as) * ab * Cb) / max(ao, 1e-6);
-	gl_FragColor = vec4(Co, ao);
-}
-)GLSL";
 #else
-const char* kBlendVert = R"GLSL(
-#version 150
+const char* kBlendVert = R"GLSL(#version 150
 in vec2 aPos;
 in vec2 aUV;
 out vec2 vUV;
@@ -158,17 +67,17 @@ void main() {
 	gl_Position = uMVP * vec4(p, 0.0, 1.0);
 }
 )GLSL";
+#endif
 
-const char* kBlendFrag = R"GLSL(
-#version 150
+// Blend ordinals come from CRenderBlend.h (ecs::blendModeGlslDefines()), injected
+// after #version so GLES2 and desktop GL stay locked to the canonical enum.
+const char* kBlendFragBody = R"GLSL(
 uniform sampler2D tex0;
 uniform sampler2D maskTex;
 uniform sampler2D backdropTex;
 uniform vec2 backdropSize;
 uniform int blendMode;
 uniform int useMask;
-in vec2 vUV;
-out vec4 outputColor;
 
 float lum(vec3 c) { return dot(c, vec3(0.3, 0.59, 0.11)); }
 vec3 clipColor(vec3 c) {
@@ -192,64 +101,83 @@ float softLightD(float cb) {
 	return sqrt(cb);
 }
 float blendChannel(float cb, float cs, int mode) {
-	if (mode == 1) return cb * cs;
-	if (mode == 2) return cb + cs - cb * cs;
-	if (mode == 3) return (cb <= 0.5) ? (2.0 * cb * cs) : (1.0 - 2.0 * (1.0 - cb) * (1.0 - cs));
-	if (mode == 4) return min(cb, cs);
-	if (mode == 5) return max(cb, cs);
-	if (mode == 6) {
+	if (mode == BLEND_MULTIPLY) return cb * cs;
+	if (mode == BLEND_SCREEN) return cb + cs - cb * cs;
+	if (mode == BLEND_OVERLAY) return (cb <= 0.5) ? (2.0 * cb * cs) : (1.0 - 2.0 * (1.0 - cb) * (1.0 - cs));
+	if (mode == BLEND_DARKEN) return min(cb, cs);
+	if (mode == BLEND_LIGHTEN) return max(cb, cs);
+	if (mode == BLEND_SUBTRACT) return max(cb - cs, 0.0);
+	if (mode == BLEND_DIFFERENCE) return abs(cb - cs);
+	if (mode == BLEND_EXCLUSION) return cb + cs - 2.0 * cb * cs;
+	if (mode == BLEND_HARD_LIGHT) return (cs <= 0.5) ? (cb * 2.0 * cs) : (cb + (2.0 * cs - 1.0) - cb * (2.0 * cs - 1.0));
+	if (mode == BLEND_SOFT_LIGHT) {
+		if (cs <= 0.5) return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb);
+		return cb + (2.0 * cs - 1.0) * (softLightD(cb) - cb);
+	}
+	if (mode == BLEND_COLOR_DODGE) {
 		if (cb == 0.0) return 0.0;
 		if (cs == 1.0) return 1.0;
 		return min(1.0, cb / (1.0 - cs));
 	}
-	if (mode == 7) {
+	if (mode == BLEND_COLOR_BURN) {
 		if (cb == 1.0) return 1.0;
 		if (cs == 0.0) return 0.0;
 		return 1.0 - min(1.0, (1.0 - cb) / cs);
 	}
-	if (mode == 8) return (cs <= 0.5) ? (cb * 2.0 * cs) : (cb + (2.0 * cs - 1.0) - cb * (2.0 * cs - 1.0));
-	if (mode == 9) {
-		if (cs <= 0.5) return cb - (1.0 - 2.0 * cs) * cb * (1.0 - cb);
-		return cb + (2.0 * cs - 1.0) * (softLightD(cb) - cb);
-	}
-	if (mode == 10) return abs(cb - cs);
-	if (mode == 11) return cb + cs - 2.0 * cb * cs;
-	if (mode == 17) return max(cb - cs, 0.0);
 	return cs;
 }
 vec3 blendFn(vec3 cb, vec3 cs, int mode) {
-	if (mode == 12) return setLum(setSat(cs, sat(cb)), lum(cb));
-	if (mode == 13) return setLum(setSat(cb, sat(cs)), lum(cb));
-	if (mode == 14) return setLum(cs, lum(cb));
-	if (mode == 15) return setLum(cb, lum(cs));
-	if (mode == 0 || mode == 18) return cs;
+	if (mode == BLEND_HUE) return setLum(setSat(cs, sat(cb)), lum(cb));
+	if (mode == BLEND_SATURATION) return setLum(setSat(cb, sat(cs)), lum(cb));
+	if (mode == BLEND_COLOR) return setLum(cs, lum(cb));
+	if (mode == BLEND_LUMINOSITY) return setLum(cb, lum(cs));
+	if (mode == BLEND_NORMAL || mode == BLEND_DISABLED) return cs;
 	return vec3(blendChannel(cb.r, cs.r, mode), blendChannel(cb.g, cs.g, mode), blendChannel(cb.b, cs.b, mode));
 }
 void main() {
-	vec4 src = texture(tex0, vUV);
+	vec4 src = RIG_SAMPLE(tex0, vUV);
 	float maskA = 1.0;
-	if (useMask != 0) maskA = texture(maskTex, vUV).a;
+	if (useMask != 0) maskA = RIG_SAMPLE(maskTex, vUV).a;
 	float as = clamp(src.a * maskA, 0.0, 1.0);
 	vec3 Cs = src.rgb;
 	vec2 bUV = gl_FragCoord.xy / max(backdropSize, vec2(1.0));
-	vec4 dst = texture(backdropTex, bUV);
+	vec4 dst = RIG_SAMPLE(backdropTex, bUV);
 	float ab = clamp(dst.a, 0.0, 1.0);
 	vec3 Cb = dst.rgb;
-	if (blendMode == 18) { outputColor = vec4(Cs, as); return; }
-	if (blendMode == 16) {
+	if (blendMode == BLEND_DISABLED) { RIG_OUT = vec4(Cs, as); return; }
+	if (blendMode == BLEND_ADD) {
 		vec3 co = as * Cs + ab * Cb;
 		float ao = min(as + ab, 1.0);
-		outputColor = vec4(co / max(ao, 1e-6), ao);
+		RIG_OUT = vec4(clamp(co / max(ao, 1e-6), 0.0, 1.0), ao);
 		return;
 	}
 	vec3 Bcol = blendFn(Cb, Cs, blendMode);
 	vec3 Cr = (1.0 - ab) * Cs + ab * Bcol;
 	float ao = as + ab * (1.0 - as);
 	vec3 Co = (as * Cr + (1.0 - as) * ab * Cb) / max(ao, 1e-6);
-	outputColor = vec4(Co, ao);
+	RIG_OUT = vec4(Co, ao);
 }
 )GLSL";
+
+std::string buildBlendFragSource() {
+	std::string src;
+#if defined(RIGKIT_GLES)
+	src += "#version 100\nprecision mediump float;\n";
+	src += ecs::blendModeGlslDefines();
+	src += "varying vec2 vUV;\n"
+		   "#define RIG_SAMPLE(s, uv) texture2D(s, uv)\n"
+		   "#define RIG_OUT gl_FragColor\n";
+#else
+	src += "#version 150\n";
+	src += ecs::blendModeGlslDefines();
+	src += "in vec2 vUV;\n"
+		   "out vec4 outputColor;\n"
+		   "#define RIG_SAMPLE(s, uv) texture(s, uv)\n"
+		   "#define RIG_OUT outputColor\n";
 #endif
+	src += kBlendFragBody;
+	return src;
+}
 
 } // namespace
 
@@ -259,20 +187,29 @@ Compositor::~Compositor() {
 	clearCache();
 	destroyFbo(m_backdrop);
 	destroyFbo(m_whiteMask);
+	const bool glAlive = glfwGetCurrentContext() != nullptr;
 	if (m_program) {
-		glDeleteProgram(m_program);
+		if (glAlive) {
+			glDeleteProgram(m_program);
+		}
 		m_program = 0;
 	}
 	if (m_resolveProgram) {
-		glDeleteProgram(m_resolveProgram);
+		if (glAlive) {
+			glDeleteProgram(m_resolveProgram);
+		}
 		m_resolveProgram = 0;
 	}
 	if (m_quadVbo) {
-		glDeleteBuffers(1, &m_quadVbo);
+		if (glAlive) {
+			glDeleteBuffers(1, &m_quadVbo);
+		}
 		m_quadVbo = 0;
 	}
 	if (m_quadVao) {
-		glDeleteVertexArrays(1, &m_quadVao);
+		if (glAlive) {
+			glDeleteVertexArrays(1, &m_quadVao);
+		}
 		m_quadVao = 0;
 	}
 }
@@ -326,20 +263,29 @@ void Compositor::clearCache() {
 }
 
 void Compositor::destroyFbo(PassFbo& fbo) {
+	const bool glAlive = glfwGetCurrentContext() != nullptr;
 	if (fbo.color) {
-		glDeleteTextures(1, &fbo.color);
+		if (glAlive) {
+			glDeleteTextures(1, &fbo.color);
+		}
 		fbo.color = 0;
 	}
 	if (fbo.colorRbo) {
-		glDeleteRenderbuffers(1, &fbo.colorRbo);
+		if (glAlive) {
+			glDeleteRenderbuffers(1, &fbo.colorRbo);
+		}
 		fbo.colorRbo = 0;
 	}
 	if (fbo.resolveFbo) {
-		glDeleteFramebuffers(1, &fbo.resolveFbo);
+		if (glAlive) {
+			glDeleteFramebuffers(1, &fbo.resolveFbo);
+		}
 		fbo.resolveFbo = 0;
 	}
 	if (fbo.fbo) {
-		glDeleteFramebuffers(1, &fbo.fbo);
+		if (glAlive) {
+			glDeleteFramebuffers(1, &fbo.fbo);
+		}
 		fbo.fbo = 0;
 	}
 	fbo.width = 0;
@@ -506,8 +452,9 @@ void Compositor::ensureBlendShader() {
 		return;
 	}
 
+	const std::string blendFrag = buildBlendFragSource();
 	GLuint vs = compileShader(GL_VERTEX_SHADER, kBlendVert);
-	GLuint fs = compileShader(GL_FRAGMENT_SHADER, kBlendFrag);
+	GLuint fs = compileShader(GL_FRAGMENT_SHADER, blendFrag.c_str());
 	if (vs && fs) {
 		m_program = glCreateProgram();
 		glAttachShader(m_program, vs);
@@ -561,7 +508,16 @@ void Compositor::ensureBlendShader() {
 	}
 
 	m_shaderReady = (m_program != 0);
-	if (!m_shaderReady) {
+	if (m_shaderReady) {
+		m_uTex0 = glGetUniformLocation(m_program, "tex0");
+		m_uMaskTex = glGetUniformLocation(m_program, "maskTex");
+		m_uBackdropTex = glGetUniformLocation(m_program, "backdropTex");
+		m_uBackdropSize = glGetUniformLocation(m_program, "backdropSize");
+		m_uBlendMode = glGetUniformLocation(m_program, "blendMode");
+		m_uUseMask = glGetUniformLocation(m_program, "useMask");
+		m_uMvp = glGetUniformLocation(m_program, "uMVP");
+		m_uRect = glGetUniformLocation(m_program, "uRect");
+	} else {
 		spdlog::error("[rigCompositor] failed to build SVG blend shader");
 	}
 }
@@ -586,20 +542,31 @@ void Compositor::blitPass(const PassCache& cache, const ecs::CCompositePass& pas
 	const unsigned int srcTex =
 		(needMask && cache.resolved.color) ? cache.resolved.color : cache.color.color;
 	glBindTexture(GL_TEXTURE_2D, srcTex);
-	glUniform1i(glGetUniformLocation(m_program, "tex0"), 0);
+	if (m_uTex0 >= 0) {
+		glUniform1i(m_uTex0, 0);
+	}
 
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D, m_whiteMask.color);
-	glUniform1i(glGetUniformLocation(m_program, "maskTex"), 1);
+	if (m_uMaskTex >= 0) {
+		glUniform1i(m_uMaskTex, 1);
+	}
 
 	glActiveTexture(GL_TEXTURE2);
 	glBindTexture(GL_TEXTURE_2D, m_backdrop.color);
-	glUniform1i(glGetUniformLocation(m_program, "backdropTex"), 2);
+	if (m_uBackdropTex >= 0) {
+		glUniform1i(m_uBackdropTex, 2);
+	}
 
-	glUniform2f(glGetUniformLocation(m_program, "backdropSize"), static_cast<float>(vw),
-				static_cast<float>(vh));
-	glUniform1i(glGetUniformLocation(m_program, "blendMode"), pass.blendMode);
-	glUniform1i(glGetUniformLocation(m_program, "useMask"), 0);
+	if (m_uBackdropSize >= 0) {
+		glUniform2f(m_uBackdropSize, static_cast<float>(vw), static_cast<float>(vh));
+	}
+	if (m_uBlendMode >= 0) {
+		glUniform1i(m_uBlendMode, pass.blendMode);
+	}
+	if (m_uUseMask >= 0) {
+		glUniform1i(m_uUseMask, 0);
+	}
 
 	// Canvas units, origin top-left (Y down) - same as SolidFillDrawer.
 	const float L = 0.f, R = canvas.x, B = canvas.y, T = 0.f;
@@ -607,8 +574,12 @@ void Compositor::blitPass(const PassCache& cache, const ecs::CCompositePass& pas
 		2.f / (R - L),		0, 0,	0, 0, 2.f / (T - B), 0, 0, 0, 0, -1.f, 0, -(R + L) / (R - L),
 		-(T + B) / (T - B), 0, 1.f,
 	};
-	glUniformMatrix4fv(glGetUniformLocation(m_program, "uMVP"), 1, GL_FALSE, ortho);
-	glUniform4f(glGetUniformLocation(m_program, "uRect"), 0.f, 0.f, canvas.x, canvas.y);
+	if (m_uMvp >= 0) {
+		glUniformMatrix4fv(m_uMvp, 1, GL_FALSE, ortho);
+	}
+	if (m_uRect >= 0) {
+		glUniform4f(m_uRect, 0.f, 0.f, canvas.x, canvas.y);
+	}
 
 	glBindVertexArray(m_quadVao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
@@ -703,6 +674,11 @@ void main() {
 		glDeleteShader(fs);
 	}
 	m_resolveReady = (m_resolveProgram != 0);
+	if (m_resolveReady) {
+		m_uResTex0 = glGetUniformLocation(m_resolveProgram, "tex0");
+		m_uResMaskTex = glGetUniformLocation(m_resolveProgram, "maskTex");
+		m_uResInvertMask = glGetUniformLocation(m_resolveProgram, "invertMask");
+	}
 }
 
 void Compositor::resolveMask(PassCache& cache, bool invertMask) {
@@ -715,11 +691,17 @@ void Compositor::resolveMask(PassCache& cache, bool invertMask) {
 	glUseProgram(m_resolveProgram);
 	glActiveTexture(GL_TEXTURE0);
 	glBindTexture(GL_TEXTURE_2D, cache.color.color);
-	glUniform1i(glGetUniformLocation(m_resolveProgram, "tex0"), 0);
+	if (m_uResTex0 >= 0) {
+		glUniform1i(m_uResTex0, 0);
+	}
 	glActiveTexture(GL_TEXTURE1);
 	glBindTexture(GL_TEXTURE_2D, cache.mask.color);
-	glUniform1i(glGetUniformLocation(m_resolveProgram, "maskTex"), 1);
-	glUniform1i(glGetUniformLocation(m_resolveProgram, "invertMask"), invertMask ? 1 : 0);
+	if (m_uResMaskTex >= 0) {
+		glUniform1i(m_uResMaskTex, 1);
+	}
+	if (m_uResInvertMask >= 0) {
+		glUniform1i(m_uResInvertMask, invertMask ? 1 : 0);
+	}
 	glBindVertexArray(m_quadVao);
 	glDrawArrays(GL_TRIANGLES, 0, 6);
 	glBindVertexArray(0);

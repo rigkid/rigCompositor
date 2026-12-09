@@ -1,8 +1,9 @@
 #include "app.h"
 
-#include "core/pack/MPack.h"
-#include "core/RigKitEngine.h"
 #include "rendering/U_gladGlfw.h"
+#include "core/RigKitEngine.h"
+#include "core/pack/MPack.h"
+#include "ecs/MEcs.h"
 #include "packs/rigComponent/src/rigComponent.h"
 #include "packs/rigCompositor/src/rigCompositor.h"
 #include "packs/rigPlotComponent/src/rigPlotComponent.h"
@@ -99,8 +100,8 @@ void CompositorApp::drawChecker() {
 	for (int y = 0; y < cells; ++y) {
 		for (int x = 0; x < cells; ++x) {
 			const bool odd = ((x + y) % 2) != 0;
-			const glm::vec4 c = odd ? glm::vec4(0.24f, 0.24f, 0.28f, 1.f)
-									: glm::vec4(0.15f, 0.15f, 0.19f, 1.f);
+			const glm::vec4 c =
+				odd ? glm::vec4(0.24f, 0.24f, 0.28f, 1.f) : glm::vec4(0.15f, 0.15f, 0.19f, 1.f);
 			m_drawer->fillPolygon(rectPoly(x * cell, y * cell, cell, cell), c);
 		}
 	}
@@ -110,15 +111,16 @@ void CompositorApp::drawStripes() {
 	const int bars = 12;
 	const float bar = kCanvas / static_cast<float>(bars);
 	for (int i = 0; i < bars; ++i) {
-		const glm::vec4 c = (i % 2) ? glm::vec4(0.94f, 0.47f, 0.24f, 1.f)
-									: glm::vec4(0.27f, 0.67f, 0.94f, 1.f);
+		const glm::vec4 c =
+			(i % 2) ? glm::vec4(0.94f, 0.47f, 0.24f, 1.f) : glm::vec4(0.27f, 0.67f, 0.94f, 1.f);
 		m_drawer->fillPolygon(rectPoly(i * bar, 0.f, bar, kCanvas), c);
 	}
 }
 
 void CompositorApp::drawBakeGroup() {
-	m_drawer->fillPolygon(rectPoly(kCanvas * 0.15f, kCanvas * 0.35f, kCanvas * 0.7f, kCanvas * 0.3f),
-						  {1.f, 0.31f, 0.63f, 0.86f});
+	m_drawer->fillPolygon(
+		rectPoly(kCanvas * 0.15f, kCanvas * 0.35f, kCanvas * 0.7f, kCanvas * 0.3f),
+		{1.f, 0.31f, 0.63f, 0.86f});
 	m_drawer->fillPolygon(circlePoly(kCanvas * 0.5f, kCanvas * 0.5f, kCanvas * 0.16f),
 						  {0.31f, 0.86f, 0.47f, 0.78f});
 }

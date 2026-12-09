@@ -49,6 +49,16 @@ int main() {
 		std::fprintf(stderr, "compositor_smoke: BlendMode ordinals do not match CRenderBlend\n");
 		return 1;
 	}
+	const std::string glslDefs = ecs::blendModeGlslDefines();
+	if (glslDefs.find("#define BLEND_ADD 6\n") == std::string::npos ||
+		glslDefs.find("#define BLEND_SUBTRACT 7\n") == std::string::npos ||
+		glslDefs.find("#define BLEND_COLOR_DODGE 12\n") == std::string::npos ||
+		glslDefs.find("#define BLEND_COLOR 16\n") == std::string::npos ||
+		glslDefs.find("#define BLEND_LUMINOSITY 17\n") == std::string::npos ||
+		glslDefs.find("#define BLEND_DISABLED 18\n") == std::string::npos) {
+		std::fprintf(stderr, "compositor_smoke: blendModeGlslDefines mismatch\n");
+		return 1;
+	}
 	if (compositor::findLayerForMaskPath(reg, 2) != layer) {
 		std::fprintf(stderr, "compositor_smoke: findLayerForMaskPath failed\n");
 		return 1;

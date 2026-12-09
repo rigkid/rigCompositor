@@ -1,8 +1,8 @@
 #pragma once
 
+#include <glm/glm.hpp>
 #include <entt/entt.hpp>
 #include <functional>
-#include <glm/glm.hpp>
 #include <unordered_map>
 #include <vector>
 #include "CCompositePass.h"
@@ -134,6 +134,17 @@ class Compositor {
 	PassFbo m_whiteMask;
 	unsigned int m_program = 0;
 	unsigned int m_resolveProgram = 0;
+	int m_uTex0 = -1;
+	int m_uMaskTex = -1;
+	int m_uBackdropTex = -1;
+	int m_uBackdropSize = -1;
+	int m_uBlendMode = -1;
+	int m_uUseMask = -1;
+	int m_uMvp = -1;
+	int m_uRect = -1;
+	int m_uResTex0 = -1;
+	int m_uResMaskTex = -1;
+	int m_uResInvertMask = -1;
 	unsigned int m_quadVao = 0;
 	unsigned int m_quadVbo = 0;
 	std::vector<FboBind> m_fboStack;

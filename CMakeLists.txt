@@ -26,6 +26,7 @@ add_library(${PACK_NAME} STATIC
 	src/VectorSceneRenderer.h
 )
 target_link_libraries(${PACK_NAME} PUBLIC rigkit)
+target_compile_definitions(${PACK_NAME} PUBLIC RIGKIT_HAS_RIGCOMPOSITOR=1)
 foreach(_dep IN ITEMS rigPlotComponent rigVectorEditor)
 	if(TARGET ${_dep})
 		target_link_libraries(${PACK_NAME} PUBLIC ${_dep})
