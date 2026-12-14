@@ -3,9 +3,9 @@
 #include <entt/entt.hpp>
 #include <memory>
 
-#include "core/U_core.h"
 #include "Compositor.h"
 #include "SolidFillDrawer.h"
+#include "core/U_core.h"
 
 /**
  * @brief Checkerboard + masked stripes + nested Multiply bake.

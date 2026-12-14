@@ -1,9 +1,9 @@
 #pragma once
 
+#include <glm/glm.hpp>
 #include <cstdint>
 #include <entt/entt.hpp>
 #include <functional>
-#include <glm/glm.hpp>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -49,7 +49,8 @@ class VectorSceneRenderer {
 		bool outlineMode = false;
 		/// Optional resolver for placed `CImages` (href -> GL texture id, 0 if missing).
 		std::function<unsigned int(const std::string& href)> resolveImageTexture;
-		/// Optional resolver for `CTexts` font path (returns file path; empty uses `item.fontPath`).
+		/// Optional resolver for `CTexts` font path (returns file path; empty uses
+		/// `item.fontPath`).
 		std::function<std::string(const ecs::TextItem&)> resolveFontPath;
 	};
 
@@ -68,7 +69,8 @@ class VectorSceneRenderer {
 							 float paperH, const Options& opts);
 
 	/**
-	 * @brief SUDE Show-mode Draw: bake (if dirty) and blit the document fitted into @p viewW x @p viewH.
+	 * @brief SUDE Show-mode Draw: bake (if dirty) and blit the document fitted into @p viewW x @p
+	 * viewH.
 	 * @details Works with `rigImGui` detached.
 	 */
 	void drawToCurrentFramebuffer(MEcs& ecs, const std::vector<entt::entity>& layers, float paperW,

@@ -1,7 +1,7 @@
 #pragma once
 
-#include <cstdint>
 #include <glm/glm.hpp>
+#include <cstdint>
 #include <vector>
 
 namespace rigkit {
@@ -28,8 +28,8 @@ class SolidFillDrawer {
 	void fillPolygon(const std::vector<glm::vec2>& poly, const glm::vec4& rgba);
 
 	/** @brief Draw an indexed triangle list (e.g. pathEdit::fillMesh output). */
-	void fillTriangles(const std::vector<glm::vec2>& vertices,
-					   const std::vector<uint32_t>& indices, const glm::vec4& rgba);
+	void fillTriangles(const std::vector<glm::vec2>& vertices, const std::vector<uint32_t>& indices,
+					   const glm::vec4& rgba);
 
 	/** @brief Draw a GLES2-safe quad-strip ribbon polyline at @p width canvas units. */
 	void fillPolylineRibbon(const std::vector<glm::vec2>& pts, bool closed, float width,
